@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "livekit-plugins-bakbak"
-version = "1.0.0-rc.3"
+version = "1.0.0-rc.4"
 description = "LiveKit Agents plugin for Bakbak: low-latency text-to-speech and k1 speech-to-text for Indian languages."
 readme = "README.md"
 license = "Apache-2.0"
