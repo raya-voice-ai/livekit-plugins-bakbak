@@ -4,6 +4,19 @@ All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); entries are generated from
 [Conventional Commits](https://www.conventionalcommits.org/) by release-please.
 
+## [1.0.0-rc.4](https://github.com/raya-voice-ai/livekit-plugins-bakbak/compare/v1.0.0-rc.3...v1.0.0-rc.4) (2026-12-13)
+
+
+### Features
+
+* bakbak.STT, k1 speech to text for LiveKit Agents, reconnecting without losing words ([6218f14](https://github.com/raya-voice-ai/livekit-plugins-bakbak/commit/6218f148cf10b0c251d894ffba895994168f1b01))
+* resample to 16 kHz with about 4 ms of delay, and mix stereo down correctly ([6218f14](https://github.com/raya-voice-ai/livekit-plugins-bakbak/commit/6218f148cf10b0c251d894ffba895994168f1b01))
+
+
+### Documentation
+
+* the example agent uses bakbak.STT ([6218f14](https://github.com/raya-voice-ai/livekit-plugins-bakbak/commit/6218f148cf10b0c251d894ffba895994168f1b01))
+
 ## [1.0.0-rc.3](https://github.com/raya-voice-ai/livekit-plugins-bakbak/compare/v1.0.0-rc.2...v1.0.0-rc.3) (2026-11-22)
 
 
