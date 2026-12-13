@@ -1,0 +1,83 @@
+{
+  "id": "stt_stream_close_before_finished",
+  "kind": "stream",
+  "description": "close() stops at once: the client closes with 1000 without ending the audio, and the stream ends with no error and no reconnect.",
+  "params": {},
+  "connections": [
+    {
+      "script": [
+        {
+          "recv_start": {
+            "model": "k1",
+            "audio_format": "pcm_s16le",
+            "sample_rate": 16000,
+            "num_channels": 1
+          }
+        },
+        {
+          "recv_audio": {
+            "from": 0,
+            "bytes": 3200
+          }
+        },
+        {
+          "send": {
+            "tokens": [
+              {
+                "text": " नमस्ते",
+                "start_ms": 120,
+                "end_ms": 560,
+                "confidence": 0.95,
+                "is_final": false,
+                "language": "hi"
+              }
+            ],
+            "final_audio_proc_ms": 0,
+            "total_audio_proc_ms": 100
+          }
+        },
+        {
+          "expect_close": {
+            "code": 1000
+          }
+        }
+      ]
+    }
+  ],
+  "client": [
+    {
+      "op": "send_audio",
+      "bytes": 3200
+    },
+    {
+      "op": "wait_event",
+      "type": "transcript"
+    },
+    {
+      "op": "close"
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "type": "transcript",
+        "tokens": [
+          {
+            "text": " नमस्ते",
+            "start_ms": 120,
+            "end_ms": 560,
+            "confidence": 0.95,
+            "is_final": false,
+            "language": "hi"
+          }
+        ],
+        "final": "",
+        "partial": " नमस्ते",
+        "final_audio_ms": 0,
+        "total_audio_ms": 100
+      }
+    ],
+    "connections": 1,
+    "sleeps": []
+  }
+}

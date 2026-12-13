@@ -1,0 +1,156 @@
+{
+  "id": "stt_stream_end_resent",
+  "kind": "stream",
+  "description": "The connection drops after end() but before finished: the client reconnects, resends the audio from the final point and then the end of the audio again.",
+  "params": {},
+  "connections": [
+    {
+      "script": [
+        {
+          "recv_start": {
+            "model": "k1",
+            "audio_format": "pcm_s16le",
+            "sample_rate": 16000,
+            "num_channels": 1
+          }
+        },
+        {
+          "recv_audio": {
+            "from": 0,
+            "bytes": 16000
+          }
+        },
+        {
+          "send": {
+            "tokens": [
+              {
+                "text": " नमस्ते",
+                "start_ms": 50,
+                "end_ms": 240,
+                "confidence": 0.95,
+                "is_final": true,
+                "language": "hi"
+              }
+            ],
+            "final_audio_proc_ms": 250,
+            "total_audio_proc_ms": 500
+          }
+        },
+        {
+          "recv_end": true
+        },
+        {
+          "drop": true
+        }
+      ]
+    },
+    {
+      "script": [
+        {
+          "recv_start": {
+            "model": "k1",
+            "audio_format": "pcm_s16le",
+            "sample_rate": 16000,
+            "num_channels": 1
+          }
+        },
+        {
+          "recv_audio": {
+            "from": 8000,
+            "bytes": 8000
+          }
+        },
+        {
+          "recv_end": true
+        },
+        {
+          "send": {
+            "tokens": [
+              {
+                "text": " जी",
+                "start_ms": 10,
+                "end_ms": 200,
+                "confidence": 0.95,
+                "is_final": true,
+                "language": "hi"
+              }
+            ],
+            "final_audio_proc_ms": 250,
+            "total_audio_proc_ms": 250
+          }
+        },
+        {
+          "send": {
+            "tokens": [],
+            "final_audio_proc_ms": 250,
+            "total_audio_proc_ms": 250,
+            "finished": true
+          }
+        },
+        {
+          "close": {
+            "code": 1000
+          }
+        }
+      ]
+    }
+  ],
+  "client": [
+    {
+      "op": "send_audio",
+      "bytes": 16000
+    },
+    {
+      "op": "wait_event",
+      "type": "transcript"
+    },
+    {
+      "op": "end"
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "type": "transcript",
+        "tokens": [
+          {
+            "text": " नमस्ते",
+            "start_ms": 50,
+            "end_ms": 240,
+            "confidence": 0.95,
+            "is_final": true,
+            "language": "hi"
+          }
+        ],
+        "final": " नमस्ते",
+        "partial": "",
+        "final_audio_ms": 250,
+        "total_audio_ms": 500
+      },
+      {
+        "type": "transcript",
+        "tokens": [
+          {
+            "text": " जी",
+            "start_ms": 260,
+            "end_ms": 450,
+            "confidence": 0.95,
+            "is_final": true,
+            "language": "hi"
+          }
+        ],
+        "final": " जी",
+        "partial": "",
+        "final_audio_ms": 500,
+        "total_audio_ms": 500
+      },
+      {
+        "type": "finished",
+        "transcript": " नमस्ते जी"
+      }
+    ],
+    "transcript": " नमस्ते जी",
+    "connections": 2,
+    "sleeps": []
+  }
+}

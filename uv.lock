@@ -1378,9 +1378,6 @@ codecs = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.11.*'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
-deepgram = [
-    { name = "livekit-plugins-deepgram" },
-]
 images = [
     { name = "pillow", version = "12.3.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "pillow", version = "13.0.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
@@ -1489,11 +1486,14 @@ source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },
     { name = "livekit-agents" },
+    { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.11.*'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
 
 [package.optional-dependencies]
 examples = [
-    { name = "livekit-agents", extra = ["deepgram", "openai"] },
+    { name = "livekit-agents", extra = ["openai"] },
 ]
 
 [package.dev-dependencies]
@@ -1508,7 +1508,8 @@ dev = [
 requires-dist = [
     { name = "aiohttp", specifier = ">=3.10,<4" },
     { name = "livekit-agents", specifier = ">=1.8.7,<2" },
-    { name = "livekit-agents", extras = ["deepgram", "openai"], marker = "extra == 'examples'", specifier = ">=1.8.7,<2" },
+    { name = "livekit-agents", extras = ["openai"], marker = "extra == 'examples'", specifier = ">=1.8.7,<2" },
+    { name = "numpy", specifier = ">=1.26" },
 ]
 provides-extras = ["examples"]
 
@@ -1518,21 +1519,6 @@ dev = [
     { name = "pytest", specifier = ">=8.3" },
     { name = "pytest-asyncio", specifier = ">=0.25" },
     { name = "ruff", specifier = ">=0.8" },
-]
-
-[[package]]
-name = "livekit-plugins-deepgram"
-version = "1.8.13"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "livekit-agents", extra = ["codecs"] },
-    { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.11.*'" },
-    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/d8/cf/84529ad77fed82f8170dae8d9ce5c57151c2faf501e0a97aa34e25d646ce/livekit_plugins_deepgram-1.8.13.tar.gz", hash = "sha256:4dcf97258874ebb0f1101362789a5199fd3b7b9c26dd6a0ef98ac481573658b3", size = 28875, upload-time = "2026-11-18T21:39:07.434Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/45/47/39cd037fcfbf7b2fb5edb0cb17488b3daefc72d928dbbbd0decb544582d4/livekit_plugins_deepgram-1.8.13-py3-none-any.whl", hash = "sha256:377782238a2ef6e348c4ff39e4c84b5bf8452e7968309e112702d3005f2020b2", size = 35739, upload-time = "2026-11-18T21:39:06.108Z" },
 ]
 
 [[package]]

@@ -1,0 +1,56 @@
+{
+  "id": "stt_stream_400_not_retried",
+  "kind": "stream",
+  "description": "The stream is refused with a 400 error message (no WebSocket refusal: the server accepts first). It fails for good with BadRequestError; error_code is the message's error_type.",
+  "params": {
+    "sample_rate": 4000
+  },
+  "connections": [
+    {
+      "script": [
+        {
+          "recv_start": {
+            "model": "k1",
+            "audio_format": "pcm_s16le",
+            "sample_rate": 4000,
+            "num_channels": 1
+          }
+        },
+        {
+          "send": {
+            "tokens": [],
+            "error_code": 400,
+            "error_type": "invalid_request",
+            "error_message": "sample_rate must be a whole number from 8000 to 48000"
+          }
+        },
+        {
+          "close": {
+            "code": 1000
+          }
+        }
+      ]
+    }
+  ],
+  "client": [
+    {
+      "op": "connect"
+    },
+    {
+      "op": "send_audio",
+      "bytes": 800
+    }
+  ],
+  "expect": {
+    "events": [],
+    "error": {
+      "class": "BadRequestError",
+      "status": 400,
+      "error_code": "invalid_request",
+      "retryable": false,
+      "message": "sample_rate must be a whole number from 8000 to 48000"
+    },
+    "connections": 1,
+    "sleeps": []
+  }
+}

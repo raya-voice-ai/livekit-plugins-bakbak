@@ -1,6 +1,6 @@
 # Bakbak client behaviour specification (version 1)
 
-This document is the contract every official Bakbak text-to-speech client follows:
+This document is the contract every official Bakbak client follows:
 the Python SDK (`bakbak-python` on PyPI, imported as `bakbak`), the JavaScript SDK
 (`bakbak` on npm), the MCP
 server (`bakbak-mcp`), and the LiveKit Agents plugin (`livekit-plugins-bakbak`).
@@ -10,7 +10,10 @@ fixtures that test it. Change it in one place, sync it, and update every client.
 Words in **must** are requirements that the conformance fixtures or each repo's
 tests check. Everything else is guidance.
 
-Scope: text-to-speech only. Speech-to-text and the Raya agents API are out of scope.
+Scope: text-to-speech (§1–§11) and speech-to-text with the k1 model (§12). The
+legacy `standard` speech-to-text model, the `/transcribe` WebSocket and the Raya
+agents API are out of scope. §3 (errors), §4.3 (backoff) and §8 (identity,
+logging, privacy) apply to speech-to-text as they are; §12 says where it differs.
 
 ---
 
@@ -133,6 +136,14 @@ and MCP tool arguments read the same. Client options are idiomatic per language.
 | Audio only | `ctx.audio()` | `ctx.audio()` | — | — |
 | Voices | `client.voices.list(model=, language=)` | `client.voices.list({model, language})` | tool `list_voices` | `tts.list_voices()` |
 | Sentence splitter | `bakbak.text.split_sentences` | `splitSentences` | (internal) | `bakbak.SentenceTokenizer` |
+| Transcribe a file (§12.2) | `client.stt.transcribe(file=...)` | `client.stt.transcribe({file})` | tool `speech_to_text` | `stt.recognize()` |
+| Real-time stream (§12.3) | `client.stt.stream(...)` | `client.stt.stream({...})` | — | `stt.stream()` |
+| Open it now | `stream.connect()` / `with` | `stream.connect()` | — | — |
+| Send audio | `stream.send(audio)` | `stream.send(audio)` | — | `push_frame()` |
+| Make what was sent final | `stream.finalize()` | `stream.finalize()` | — | `flush()` |
+| No more audio | `stream.end()` | `stream.end()` | — | `end_input()` |
+| Stream events | `stream.events()` | `stream.events()` | — | `SpeechEvent`s |
+| Stop at once | `stream.close()` | `stream.close()` | — | `aclose()` |
 
 Environment variables (read when the client is constructed, never at import):
 
@@ -514,6 +525,32 @@ The plugin follows this spec except where LiveKit decides:
 - It uses LiveKit's shared aiohttp session, not the Python SDK, so agent
   deployments have no second HTTP stack.
 
+Speech to text (`bakbak.STT`, §12):
+
+- `stt.stream()` uses the real-time WebSocket; `stt.recognize()` sends the
+  buffered frames as one 16-bit WAV file to `/transcribe`.
+- Audio is sent as 16-bit mono at the configured rate (16 kHz by default): stereo
+  is mixed down, and other rates are resampled with any filter that keeps output
+  sample `n` at time `n / rate`, so token times stay on the input's timeline. A
+  low-delay filter is preferred: every millisecond it holds back delays every
+  transcript.
+- The stream reconnects and resends audio itself (§12.4), with
+  `conn_options.max_retry` as `max_retries` and `conn_options.timeout` as the
+  connect timeout, and raises its final error as not retryable, so LiveKit's base
+  class does not retry a second time on top. Its heartbeat is §12.5.
+- Endpoint detection is on by default, so k1's own turn detector ends turns and
+  `turn_detection="stt"` works. Events map onto LiveKit's: the first token of a
+  turn → `START_OF_SPEECH`; each `transcript` event with text →
+  `INTERIM_TRANSCRIPT`, whose text is the final text since the last final
+  transcript plus the partial text; `end_of_turn` → `FINAL_TRANSCRIPT` with the
+  final text since the last final transcript (when it has any), then
+  `END_OF_SPEECH`; `flush()` sends a finalize, and its `finalized` →
+  `FINAL_TRANSCRIPT` with the text since the last final transcript, empty if there
+  is none (LiveKit waits for a final transcript after a flush; an empty one ends
+  that wait at once). `RECOGNITION_USAGE` reports the seconds of audio written,
+  resent audio included (as billed), at most every 5 seconds and once when the
+  stream finishes or fails.
+
 ---
 
 ## 10. Compatibility promises
@@ -541,3 +578,214 @@ a reason, never deleted.
 `conformance/MANIFEST.sha256` lists every file in `conformance/`. CI checks that
 the local copy matches its manifest, and that the manifest matches the other
 public repositories' copies.
+
+---
+
+## 12. Speech to text
+
+### 12.1 The API in one page
+
+| Operation | Request | Response |
+|---|---|---|
+| Transcribe a whole file | `POST /transcribe`, `multipart/form-data` | JSON |
+| Transcribe in real time | `GET /v1/speech-to-text/stream`, a WebSocket | JSON text messages |
+
+Authentication and the WebSocket URL work as in §1 and §6.1: the `X-API-Key`
+header (the query string only in browsers), `https` → `wss`. The model is `k1`.
+The endpoint's own default model is the legacy `standard`, so clients **must**
+send `model` on every request, `k1` unless the caller names another.
+
+### 12.2 Whole files
+
+Multipart fields, in this order, and only these unless the caller adds more
+through `extra_body`/`extraBody` (each extra value a string, anything else
+JSON-encoded):
+
+| Field | Notes |
+|---|---|
+| `file` | The audio, WAV or MP3, up to 32 MiB. The caller passes bytes, a file-like object or blob, or (Python only) a path. |
+| `model` | `k1` unless the caller names another. |
+| `language` | Optional, one code: `as bn en gu hi kn ml mr or pa ta te`. Any other is a 422. |
+| `style` | Optional: `formatted` (the default), `mixed`, `native`, `auto`. |
+
+The file part's filename is the caller's (a path's or file object's base name,
+or an explicit `filename`); without one it is `audio.wav` when the bytes start
+with `RIFF`…`WAVE`, `audio.mp3` when they start with `ID3` or an MPEG frame sync
+(`0xFF` then a byte whose top three bits are set), else `audio`. Its content type
+follows the name's extension (`.wav` `audio/wav`, `.mp3` `audio/mpeg`), else
+`application/octet-stream`. The server reads only the bytes; the name is for
+its logs.
+
+The response is `{"transcript", "status", "language", "duration_ms",
+"segments": [{"start_ms", "end_ms", "text", "language"}]}`. A result exposes those
+fields under their wire names (segments as objects with the same names), plus
+`request_id` (`X-Request-Id`; `requestId` in JavaScript) and the parsed body,
+so fields added later stay readable. A body that is not a JSON object with a
+string `transcript` is an `APIError` with the response's status and request id.
+
+Errors are §3 errors; the endpoint answers in the older `{"detail": …}` shape
+(§3.4), except 402 and 429, which carry `message`. Retries follow §4.2 and §4.3:
+connection failures, timeouts and retryable statuses before a response, at most
+`max_retries` times. A transcription delivers no audio, so §4.1 does not apply:
+a response body that breaks off is a retryable connection error. The body is
+built once and sent unchanged on every attempt. The read timeout runs from the
+end of the upload to the response.
+
+### 12.3 Real-time streams
+
+**Start message.** The first text message configures the stream. Clients send
+the caller's fields under their wire names, plus `model`, `audio_format`,
+`sample_rate` and `num_channels` always (defaults `k1`, `pcm_s16le`, `16000`,
+`1`): the client measures the audio it sends in those units (§12.4).
+
+| Field | Values |
+|---|---|
+| `model` | `k1` |
+| `audio_format` | `pcm_s16le` (2 bytes a sample), `pcm_f32le` (4), `mulaw`, `alaw` (1) |
+| `sample_rate` | 8000 to 48000 |
+| `num_channels` | 1 or 2 (interleaved; the server mixes them down) |
+| `language_hints` | list of language codes |
+| `language_hints_strict` | boolean |
+| `enable_endpoint_detection` | boolean: an `<end>` token at each end of a turn |
+| `max_endpoint_delay_ms` | 500 to 3000 |
+| `k1` | object: `style`, `events` (boolean) and the model's other options |
+
+The server is the only validator (§10): a bad value comes back as a 400 error
+message. An `api_key` field is never sent.
+
+**Then.** Audio as binary messages; text messages `{"type":"finalize"}`
+(everything sent so far becomes final, answered by a `<fin>` token),
+`{"type":"keepalive"}`, `{"type":"ping","id":n}` (answered by
+`{"type":"pong","id":n}`); an empty text message ends the audio. The client
+splits audio it is given into binary messages of at most one second of audio
+each, cut at whole frames (`bytes per sample × num_channels`), so no message
+exceeds the server's 4 MiB limit. Live audio is written as it is given, never
+held back to fill a message (audio sent again after a reconnect, §12.4, may go
+in fewer, larger messages). It never sends audio after the end of the audio.
+
+**Server messages.** `{"tokens": [{"text", "start_ms", "end_ms", "confidence",
+"is_final", "language"}], "final_audio_proc_ms", "total_audio_proc_ms"}`; the
+special tokens `<end>` (end of a turn) and `<fin>` (answer to a finalize);
+`"finished": true` on the last message of a stream that ended normally; a
+message with a `type` (`pong`, and with `k1.events` on: `speech_start`,
+`utterance`, `turn`); and the error message `{"tokens": [], "error_code": <HTTP
+status>, "error_type", "error_message"}`, after which the server closes.
+
+**Events.** The client turns server messages into events, in order, named the
+same in every client:
+
+| Event | When | Fields |
+|---|---|---|
+| `transcript` | a message with tokens other than `<end>`/`<fin>` | `tokens` (those tokens), `final` (their final tokens' text joined), `partial` (the non-final tokens' text joined), `final_audio_ms`, `total_audio_ms` |
+| `end_of_turn` | an `<end>` token | `transcript`: the final text since the previous `end_of_turn` (or the start) |
+| `finalized` | a `<fin>` token | `transcript`: as for `end_of_turn` (a finalize does not end the turn) |
+| `finished` | `"finished": true` | `transcript`: all final text of the stream |
+| `model_event` | a message with a `type` other than `pong` | `kind` (the type) and `data` (the message) |
+
+Tokens are split into events in the order they come: text before an `<end>` in
+the same message is a `transcript` event before the `end_of_turn`. A message
+with no tokens and no `finished` (one that only moves `final_audio_proc_ms`, or
+clears earlier partial words) is a `transcript` event with no tokens and empty
+`final` and `partial`. `pong` messages are the client's own (§12.5) and never
+become events. Unknown fields and types are ignored, or passed on as
+`model_event`. Tokens keep their wire field names in every language; the
+event's own fields are idiomatic (`final_audio_ms` in Python, `finalAudioMs` in
+JavaScript). The stream also exposes the transcript so far.
+
+All times in events are milliseconds of the audio the caller sent, from the
+start of the stream, across reconnects (§12.4): the client adds its offset to
+`start_ms`, `end_ms`, `final_audio_proc_ms`, `total_audio_proc_ms` and, in a
+`model_event`, to numeric `audio_ms`, `start_ms` and `end_ms`.
+
+**Lifecycle.** Nothing is opened until `connect()` (or a context manager, or the
+first `send`); `connect()` resolves once the upgrade is done and the start
+message sent, and raises the error of a refused upgrade (§3, after retries as in
+§12.4). The server has no acknowledgement of the start message: a refusal of
+the stream itself (400, 402, 429, 503) arrives as an error message after
+`connect()` has resolved, and reaches the caller as below. `end()` sends the
+end of the audio and returns; the events go on until `finished`, then the
+stream is over. `close()` stops at once: it closes the WebSocket with 1000
+without ending the audio, any events not yet read are dropped, and later
+`send`, `finalize` and `end` calls raise `BakbakError`. Reading events after
+`close()`, or after `finished`, ends at once.
+
+A stream that fails for good (§12.4) raises its error from the event reader
+and from every later `send`, `finalize` and `end`. The error is the §3 class
+for the error message's `error_code` (so 402 is `InsufficientCreditsError`),
+with `status` = `error_code`, `error_code` = `error_type`, `message` =
+`error_message` and `body` = the message.
+
+### 12.4 Reconnecting without losing speech
+
+A stream is one recognition, but a WebSocket can drop. The client keeps every
+piece of audio it was given from the stream's **final point** on: the latest
+`final_audio_proc_ms` of the current connection, converted to a byte position
+(rounded down to a whole frame) and added to the position at which that
+connection's audio began. Audio before the final point is final and is
+released.
+
+These are **retryable failures** of a connection: the socket drops or closes
+before `finished`, with any code other than 1008 and 1009 (1000 and 1001
+included: the server restarting, the node behind it failing, the 4-hour limit);
+an error message whose `error_code` is retryable under §3.3 (408, 429, 500, 502,
+503, 504); a failed heartbeat (§12.5); and, while connecting, a retryable
+handshake failure (§4.2). Anything else ends the stream for good: an error
+message with any other `error_code`, a close with 1008 or 1009 (as
+`WebSocketClosedError`, not retryable), or a refused upgrade that is not
+retryable (401 → `AuthenticationError`).
+
+On a retryable failure the client opens a new connection, sends the same start
+message, then the kept audio from the final point on, then, in their places
+among it, every `finalize` not yet answered by a `<fin>` and the end of the
+audio if `end()` was called. Times on the new connection are offset by the
+final point (in milliseconds), so events stay on one timeline. Partial tokens
+of the old connection are not repeated: the kept audio is recognised again.
+
+When to reconnect: a connection is **healthy** once it has delivered a message
+that is not an error message, or has been open for 10 seconds. After a healthy
+connection fails, the next connection is opened at once and the count of
+failures in a row is zero. A connection that fails before it is healthy (a
+handshake that fails, or a stream refused with a retryable error message)
+counts one failure in a row; with *n* failures in a row the client waits per
+§4.3 for retry *n* (a refused upgrade's `Retry-After` is honoured), and once *n*
+exceeds `max_retries` the stream fails for good with the last error. So a stream
+that never gets going makes at most 1 + `max_retries` connections, like §4.2,
+and one that drops after it worked gets 1 + `max_retries` reconnect attempts,
+like §6.4.
+
+The kept audio is capped at 30 seconds; beyond that the oldest is released and
+recognition after a reconnect starts at the oldest audio kept. While
+reconnecting, `send` keeps the audio and returns without waiting, so a caller
+streaming live audio is never blocked by an outage. Audio sent again is
+transcribed and billed again. `finalize()` resolves when its message is sent
+(or kept, while reconnecting); its answer is the `finalized` event.
+
+### 12.5 Heartbeat
+
+The server ends a stream that has received nothing for 20 seconds (a 408), and
+a dead connection (a laptop going to sleep, a NAT dropping the flow) can look
+open for minutes. So while a connection is open the client sends
+`{"type":"ping","id":<n>}`, with `n` counting from 1 on each connection,
+whenever it has sent nothing, or received nothing, for the heartbeat interval
+(default 5 seconds), unless a ping is already unanswered. A ping that has no
+answer (no message of any kind from the server) for twice the interval is a
+retryable failure: the client drops the connection and reconnects. The interval
+is a client option (`heartbeat_interval`, `heartbeatInterval`); `None`/`null`
+or 0 turns the heartbeat off, and then the caller must keep the stream fed.
+
+### 12.6 Latency
+
+- Compression off, and `TCP_NODELAY` on where the platform lets the client set
+  it. Audio is written as soon as `send` is called.
+- `connect()` opens the WebSocket and sends the start message before any audio
+  exists, so the first audio pays no handshake. Audio given before the
+  connection is open is kept and sent the moment it is.
+- One reader per connection routes every message, so events are never held up
+  by sends, and sends never wait for events.
+- Python and Node send the key in a header (§6.1), never in the URL.
+
+### 12.7 Conformance
+
+`conformance/stt/*.json` holds speech-to-text scenarios, in the format in
+`conformance/README.md`. Each client runs those it can express: the MCP server
+runs the whole-file scenarios through its tool.

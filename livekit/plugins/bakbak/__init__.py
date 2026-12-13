@@ -14,23 +14,29 @@
 
 """Bakbak plugin for LiveKit Agents.
 
-Low-latency text-to-speech for Indian languages from Bakbak by Raya
-(https://getraya.app).
+Low-latency text-to-speech, and real-time speech-to-text with k1, for Indian
+languages from Bakbak by Raya (https://getraya.app).
 """
 
 from livekit.agents import Plugin
 
 from .log import logger
-from .models import TTSLanguages, TTSModels, TTSTransport
+from .models import STTLanguages, STTModels, STTStyles, TTSLanguages, TTSModels, TTSTransport
+from .stt import STT, SpeechStream
 from .tokenizer import IndicSentenceTokenizer, SentenceTokenizer
 from .tts import TTS, ChunkedStream, SynthesizeStream, Voice
 from .version import __version__
 
 __all__ = [
+    "STT",
     "TTS",
     "ChunkedStream",
     "IndicSentenceTokenizer",
+    "STTLanguages",
+    "STTModels",
+    "STTStyles",
     "SentenceTokenizer",
+    "SpeechStream",
     "SynthesizeStream",
     "TTSLanguages",
     "TTSModels",

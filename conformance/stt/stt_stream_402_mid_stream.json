@@ -1,0 +1,108 @@
+{
+  "id": "stt_stream_402_mid_stream",
+  "kind": "stream",
+  "description": "Credits run out during the stream: the events before it are delivered, then InsufficientCreditsError; no reconnect.",
+  "params": {},
+  "connections": [
+    {
+      "script": [
+        {
+          "recv_start": {
+            "model": "k1",
+            "audio_format": "pcm_s16le",
+            "sample_rate": 16000,
+            "num_channels": 1
+          }
+        },
+        {
+          "recv_audio": {
+            "from": 0,
+            "bytes": 32000
+          }
+        },
+        {
+          "send": {
+            "tokens": [
+              {
+                "text": " नमस्ते",
+                "start_ms": 120,
+                "end_ms": 560,
+                "confidence": 0.95,
+                "is_final": true,
+                "language": "hi"
+              },
+              {
+                "text": " जी",
+                "start_ms": 600,
+                "end_ms": 820,
+                "confidence": 0.95,
+                "is_final": true,
+                "language": "hi"
+              }
+            ],
+            "final_audio_proc_ms": 900,
+            "total_audio_proc_ms": 1000
+          }
+        },
+        {
+          "send": {
+            "tokens": [],
+            "error_code": 402,
+            "error_type": "payment_required",
+            "error_message": "Insufficient credits to continue this stream."
+          }
+        },
+        {
+          "close": {
+            "code": 1000
+          }
+        }
+      ]
+    }
+  ],
+  "client": [
+    {
+      "op": "send_audio",
+      "bytes": 32000
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "type": "transcript",
+        "tokens": [
+          {
+            "text": " नमस्ते",
+            "start_ms": 120,
+            "end_ms": 560,
+            "confidence": 0.95,
+            "is_final": true,
+            "language": "hi"
+          },
+          {
+            "text": " जी",
+            "start_ms": 600,
+            "end_ms": 820,
+            "confidence": 0.95,
+            "is_final": true,
+            "language": "hi"
+          }
+        ],
+        "final": " नमस्ते जी",
+        "partial": "",
+        "final_audio_ms": 900,
+        "total_audio_ms": 1000
+      }
+    ],
+    "transcript": " नमस्ते जी",
+    "error": {
+      "class": "InsufficientCreditsError",
+      "status": 402,
+      "error_code": "payment_required",
+      "retryable": false,
+      "message": "Insufficient credits to continue this stream."
+    },
+    "connections": 1,
+    "sleeps": []
+  }
+}

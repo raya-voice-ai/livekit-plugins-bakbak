@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "livekit-plugins-bakbak"
 version = "1.0.0-rc.3"
-description = "LiveKit Agents plugin for Bakbak text-to-speech: low-latency streaming speech for Indian languages."
+description = "LiveKit Agents plugin for Bakbak: low-latency text-to-speech and k1 speech-to-text for Indian languages."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
@@ -16,6 +16,8 @@ keywords = [
     "livekit-agents",
     "tts",
     "text-to-speech",
+    "stt",
+    "speech-to-text",
     "voice",
     "realtime",
     "bakbak",
@@ -37,11 +39,12 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
     "Typing :: Typed",
 ]
-dependencies = ["livekit-agents>=1.8.7,<2", "aiohttp>=3.10,<4"]
+# numpy comes with livekit-agents; speech-to-text uses it to mix down and resample.
+dependencies = ["livekit-agents>=1.8.7,<2", "aiohttp>=3.10,<4", "numpy>=1.26"]
 
 [project.optional-dependencies]
-# Only for examples/agent.py: speech-to-text and the LLM.
-examples = ["livekit-agents[deepgram,openai]>=1.8.7,<2"]
+# Only for examples/agent.py: the LLM.
+examples = ["livekit-agents[openai]>=1.8.7,<2"]
 
 [project.urls]
 Homepage = "https://getraya.app/"

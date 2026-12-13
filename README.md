@@ -1,13 +1,17 @@
 # livekit-plugins-bakbak
 
-Bakbak text-to-speech for [LiveKit Agents](https://docs.livekit.io/agents/): natural,
-low-latency speech for Indian languages, from [Raya](https://getraya.app).
+Bakbak text-to-speech and k1 speech-to-text for [LiveKit Agents](https://docs.livekit.io/agents/):
+natural, low-latency speech for Indian languages, from [Raya](https://getraya.app).
 
 ```python
 from livekit.agents import AgentSession
 from livekit.plugins import bakbak
 
-session = AgentSession(stt=..., llm=..., tts=bakbak.TTS(language="hi"))
+session = AgentSession(
+    stt=bakbak.STT(language_hints=["hi", "en"]),
+    llm=...,
+    tts=bakbak.TTS(language="hi"),
+)
 ```
 
 - **Fast.** One WebSocket per agent, opened before the first reply. Each sentence of
@@ -21,6 +25,10 @@ session = AgentSession(stt=..., llm=..., tts=bakbak.TTS(language="hi"))
   connection. Restarts and dropped connections are handled without losing a sentence.
   Audio is never replayed: once a sentence has been heard, a failure is reported, not
   retried.
+
+- **Hears Indian speech.** k1 transcribes twelve languages and code-mixed speech in
+  real time, finds the end of each turn itself, and survives a dropped connection
+  without losing a word; see [Speech-to-text](#speech-to-text).
 
 Hindi, Marathi, Telugu, Kannada, Bengali, Assamese, Gujarati, Nepali, Malayalam,
 Tamil and English (Indian and US), code-mixed text included; see
@@ -46,7 +54,7 @@ Use it in an agent:
 
 ```python
 from livekit.agents import Agent, AgentServer, AgentSession, JobContext, cli
-from livekit.plugins import bakbak, deepgram, openai
+from livekit.plugins import bakbak, openai
 
 server = AgentServer()
 
@@ -54,7 +62,7 @@ server = AgentServer()
 @server.rtc_session()
 async def entrypoint(ctx: JobContext) -> None:
     session = AgentSession(
-        stt=deepgram.STT(model="nova-3", language="multi"),
+        stt=bakbak.STT(language_hints=["hi", "en"]),
         llm=openai.LLM(model="gpt-4o-mini"),
         tts=bakbak.TTS(language="hi"),
     )
@@ -87,9 +95,10 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-[`examples/`](https://github.com/raya-voice-ai/livekit-plugins-bakbak/tree/main/examples) has a runnable
-[WAV script](https://github.com/raya-voice-ai/livekit-plugins-bakbak/blob/main/examples/synthesize_to_wav.py)
-and a full [voice agent](https://github.com/raya-voice-ai/livekit-plugins-bakbak/blob/main/examples/agent.py)
+[`examples/`](https://github.com/raya-voice-ai/livekit-plugins-bakbak/tree/main/examples) has runnable
+scripts to [synthesize](https://github.com/raya-voice-ai/livekit-plugins-bakbak/blob/main/examples/synthesize_to_wav.py)
+and [transcribe](https://github.com/raya-voice-ai/livekit-plugins-bakbak/blob/main/examples/transcribe_wav.py)
+a WAV file, and a full [voice agent](https://github.com/raya-voice-ai/livekit-plugins-bakbak/blob/main/examples/agent.py)
 (`pip install "livekit-plugins-bakbak[examples]"`).
 
 ## Configuration
@@ -265,6 +274,67 @@ tts = bakbak.TTS(
 `bakbak.IndicSentenceTokenizer(min_sentence_len=..., max_sentence_len=...)` still works,
 with a deprecation warning.
 
+## Speech-to-text
+
+`bakbak.STT` is k1, Bakbak's speech-to-text model, as a LiveKit STT: real-time
+transcripts with interim results while the user speaks, and the end of each turn
+detected by the model.
+
+```python
+session = AgentSession(
+    stt=bakbak.STT(language_hints=["hi", "en"]),
+    llm=...,
+    tts=bakbak.TTS(language="hi"),
+)
+```
+
+| Option | Default | |
+|---|---|---|
+| `api_key`, `base_url`, `http_session` | as for `TTS` | |
+| `model` | `"k1"` | |
+| `language` | none: k1 detects it | The expected language, sent as the only hint. Codes, BCP-47 tags and names work, as for `TTS`. |
+| `language_hints` | none | Languages to expect, for code-mixed speech (`["hi", "en"]`). Supported: `as`, `bn`, `en`, `gu`, `hi`, `kn`, `ml`, `mr`, `or`, `pa`, `ta`, `te`. |
+| `language_hints_strict` | not sent | `True` keeps k1 to the hinted languages. |
+| `enable_endpoint_detection` | `True` | k1 ends each turn itself; `False` leaves it to LiveKit's VAD and turn detector. |
+| `max_endpoint_delay_ms` | not sent (the server uses 2000) | The longest k1 waits before it ends a turn, 500 to 3000 ms. |
+| `style` | not sent (`"formatted"`) | `"formatted"`, `"mixed"`, `"native"` or `"auto"`: how the transcript is written. |
+| `k1_options` | none | Further k1 options, sent as the `k1` object. |
+| `sample_rate` | `16000` | The rate audio is sent at. LiveKit's audio is mixed down to mono and resampled only when it differs. |
+| `heartbeat_interval` | `5.0` | Seconds of quiet before the stream checks the connection is alive; `None` turns it off. |
+| `extra_body` | none | Extra fields for the start message and form, for API features this plugin does not model yet. |
+
+`update_options(language=..., language_hints=..., style=...)` applies from the next
+stream or `recognize()`.
+
+**Events.** The first word of a turn emits `START_OF_SPEECH`; each update emits an
+`INTERIM_TRANSCRIPT` (the final words so far plus the words still changing); the end
+of a turn emits `FINAL_TRANSCRIPT` and then `END_OF_SPEECH`. Transcripts carry the
+language k1 heard, word timings (`words`) and a confidence. `RECOGNITION_USAGE` reports
+the seconds of audio sent, at most every 5 s and once at the end. When LiveKit
+commits a turn early (`stream.flush()`, sent to k1 as `finalize`), the words heard so
+far arrive at once as a `FINAL_TRANSCRIPT`, empty if there were none.
+
+**Latency.** Audio goes out frame by frame as LiveKit delivers it (20 ms at a time in a
+room), with no buffering and no WebSocket compression; the connection opens when the
+stream starts and stays open for as long as the stream runs. Room audio at 24 or 48 kHz
+(or 8 or 32 kHz) is brought to 16 kHz by a streaming filter that holds back about 4 ms,
+where LiveKit's general resampler holds back about 36 ms and every transcript would
+arrive that much later.
+
+**Reconnects.** If the connection drops, the stream opens a new one and sends again
+the audio from the last final word on (up to 30 s), so the words being spoken are not
+lost and their times stay on the session's timeline. It retries `conn_options.max_retry`
+times in a row, waiting as the shared client specification says (exponential backoff
+with jitter, or the server's `Retry-After`); a connection that delivered a transcript
+or stayed up for 10 s resets the count. A connection that goes silent is found by the heartbeat and replaced. Only a
+failure for good reaches LiveKit, as a non-retryable error, so LiveKit does not start a
+second recovery of its own. Refusals (a bad option, a bad key, no credits) are never
+retried.
+
+**Whole files.** `stt.recognize(frames)` sends the audio as one WAV file to
+`POST /transcribe` and returns one `FINAL_TRANSCRIPT`. LiveKit retries it on
+`retryable` errors, as for `TTS`.
+
 ## Errors and retries
 
 Errors are LiveKit's own classes, so `FallbackAdapter` and your error handling work
@@ -280,6 +350,9 @@ unchanged:
 The message is the API's own sentence, naming the field when a request is invalid
 ("The request is malformed or invalid. voice_id: Field required"). Every
 `error_code` is described in the [errors reference](https://docs.bakbak.si/text-to-speech/errors).
+A speech-to-text stream that the server refuses mid-stream raises `APIStatusError` with
+the error message's `error_code` as `status_code` and the whole message (its
+`error_type` included) as `body`.
 A redirect is never followed (it would take your key to another address): a 3xx is
 raised as an `APIStatusError` with that status.
 
@@ -293,8 +366,8 @@ server's next message.
 
 ## Logging and privacy
 
-The plugin logs to `livekit.plugins.bakbak`. Logs never contain your API key or the
-text being spoken. Messages from the server are logged only under LiveKit's
+The plugin logs to `livekit.plugins.bakbak`. Logs never contain your API key, the
+text being spoken or the words transcribed. Messages from the server are logged only under LiveKit's
 `lk.pii.*` fields. The key is not reachable from any error the plugin raises (causes
 that would carry request headers are dropped) and is not shown in any `repr`; a key
 with whitespace or control characters is refused when the `TTS` is created, without
@@ -307,7 +380,10 @@ The official Bakbak clients follow one behaviour specification. Inside LiveKit, 
 points follow LiveKit's conventions instead:
 
 - **Retries** are LiveKit's: its retry count and its waits (`conn_options`), not the
-  SDKs' exponential backoff or `Retry-After`.
+  SDKs' exponential backoff or `Retry-After`. The speech-to-text stream is the
+  exception: it reconnects by itself, with the SDKs' backoff and `Retry-After`, because
+  only it can resend the unfinished audio; it takes its retry count from
+  `conn_options.max_retry`.
 - **Timeouts** come from `conn_options.timeout` (LiveKit's default is 10 s), not a
   separate 5 s connect / 60 s read pair.
 - **A missing or malformed key** raises `ValueError` (naming `api_key` and
@@ -342,7 +418,7 @@ points follow LiveKit's conventions instead:
 | Base URL variable | `RAYA_BASE_URL` | `BAKBAK_BASE_URL` (likewise) |
 | Default voice | Anjura M1 (`3fe4afbc-…`) | Anika M1 (`009ae8b5-…`); pass `voice_id` to keep yours |
 | Connection | one HTTP request per sentence, one after another | one WebSocket, every sentence queued on it (`transport="http"` for the old style, now overlapped) |
-| Audio | 32-bit float converted with numpy | 16-bit PCM straight from the server; no numpy dependency |
+| Audio | 32-bit float converted with numpy | 16-bit PCM straight from the server, with no conversion |
 | `encoding`, `codec` options | accepted | removed; the format is always 16-bit PCM at `sample_rate` |
 | `speed` | always sent (1.0) | sent only when set |
 | First sentence | waited for 20 characters | sent as soon as it ends (`first_min_chars=1`) |
@@ -363,6 +439,8 @@ points follow LiveKit's conventions instead:
 
 - [This plugin's documentation](https://docs.bakbak.si/integrations/livekit)
 - [WebSocket API reference](https://docs.bakbak.si/text-to-speech/websocket)
+- [Speech-to-text](https://docs.bakbak.si/speech-to-text/overview) ·
+  [real-time streaming](https://docs.bakbak.si/speech-to-text/streaming)
 - [Errors](https://docs.bakbak.si/text-to-speech/errors)
 - [LiveKit Agents documentation](https://docs.livekit.io/agents/)
 - [Changelog](https://github.com/raya-voice-ai/livekit-plugins-bakbak/blob/main/CHANGELOG.md) ·

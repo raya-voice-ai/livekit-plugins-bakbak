@@ -1,0 +1,68 @@
+{
+  "id": "stt_transcribe_mp3_named",
+  "kind": "transcribe",
+  "description": "Bytes that start with an ID3 tag are named audio.mp3 and sent as audio/mpeg.",
+  "call": {
+    "file": {
+      "base64": "SUQzBAAAAAAAAAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8="
+    },
+    "params": {
+      "language": "en"
+    }
+  },
+  "exchanges": [
+    {
+      "expect_request": {
+        "method": "POST",
+        "path": "/transcribe",
+        "headers": {
+          "x-api-key": "test-key"
+        },
+        "multipart": {
+          "fields": [
+            [
+              "model",
+              "k1"
+            ],
+            [
+              "language",
+              "en"
+            ]
+          ],
+          "file": {
+            "filename": "audio.mp3",
+            "content_type": "audio/mpeg",
+            "sha256": "a92ff14b022cabbf8a025fa4b6a02c10981c2e62262781d307688dc0e6e8ca3b"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json",
+          "x-request-id": "req_stt_1"
+        },
+        "json": {
+          "transcript": "नमस्ते, मेरा plot का area 1,200 square feet है।",
+          "status": "success",
+          "language": "hi",
+          "duration_ms": 250,
+          "segments": [
+            {
+              "start_ms": 0,
+              "end_ms": 250,
+              "text": "नमस्ते, मेरा plot का area 1,200 square feet है।",
+              "language": "hi"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "request_id": "req_stt_1"
+    },
+    "sleeps": []
+  }
+}

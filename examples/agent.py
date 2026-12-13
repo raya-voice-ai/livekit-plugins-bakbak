@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""A Hindi voice agent: Deepgram speech-to-text, an OpenAI LLM and Bakbak speech.
+"""A Hindi voice agent: Bakbak speech-to-text (k1), an OpenAI LLM and Bakbak speech.
 
 Setup (from the repository root):
 
@@ -40,7 +40,6 @@ from livekit.agents import (
     cli,
     metrics,
 )
-from livekit.plugins.deepgram import STT as DeepgramSTT
 from livekit.plugins.openai import LLM as OpenAILLM
 
 from livekit.plugins import bakbak
@@ -88,8 +87,10 @@ async def entrypoint(ctx: JobContext) -> None:
     if voice_id := os.environ.get("BAKBAK_VOICE_ID"):
         tts.update_options(voice_id=voice_id)
 
+    # k1 transcribes Hindi, English and both mixed; it finds the end of each turn
+    # itself, and reconnects without losing speech if the connection drops.
     session = AgentSession[None](
-        stt=DeepgramSTT(model="nova-3", language="multi"),
+        stt=bakbak.STT(language_hints=["hi", "en"]),
         llm=OpenAILLM(model="gpt-4o-mini"),
         tts=tts,
     )

@@ -1,0 +1,158 @@
+{
+  "id": "stt_stream_tokens_split",
+  "kind": "stream",
+  "description": "Text before an <end> in the same message is its own transcript event, then the end of turn, then the rest. A message with no tokens (partial words cleared) is a transcript event with no tokens.",
+  "params": {
+    "language_hints": [
+      "hi",
+      "en"
+    ],
+    "enable_endpoint_detection": true
+  },
+  "connections": [
+    {
+      "script": [
+        {
+          "recv_start": {
+            "model": "k1",
+            "audio_format": "pcm_s16le",
+            "sample_rate": 16000,
+            "num_channels": 1,
+            "language_hints": [
+              "hi",
+              "en"
+            ],
+            "enable_endpoint_detection": true
+          }
+        },
+        {
+          "recv_audio": {
+            "from": 0,
+            "bytes": 32000
+          }
+        },
+        {
+          "send": {
+            "tokens": [
+              {
+                "text": " हाँ",
+                "start_ms": 100,
+                "end_ms": 300,
+                "confidence": 0.95,
+                "is_final": true,
+                "language": "hi"
+              },
+              {
+                "text": "<end>",
+                "is_final": true
+              },
+              {
+                "text": " बताइए",
+                "start_ms": 900,
+                "end_ms": 1200,
+                "confidence": 0.95,
+                "is_final": false,
+                "language": "hi"
+              }
+            ],
+            "final_audio_proc_ms": 400,
+            "total_audio_proc_ms": 1200
+          }
+        },
+        {
+          "send": {
+            "tokens": [],
+            "final_audio_proc_ms": 1000,
+            "total_audio_proc_ms": 1200
+          }
+        },
+        {
+          "recv_end": true
+        },
+        {
+          "send": {
+            "tokens": [],
+            "final_audio_proc_ms": 1000,
+            "total_audio_proc_ms": 1000,
+            "finished": true
+          }
+        },
+        {
+          "close": {
+            "code": 1000
+          }
+        }
+      ]
+    }
+  ],
+  "client": [
+    {
+      "op": "send_audio",
+      "bytes": 32000
+    },
+    {
+      "op": "wait_event",
+      "type": "transcript",
+      "count": 3
+    },
+    {
+      "op": "end"
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "type": "transcript",
+        "tokens": [
+          {
+            "text": " हाँ",
+            "start_ms": 100,
+            "end_ms": 300,
+            "confidence": 0.95,
+            "is_final": true,
+            "language": "hi"
+          }
+        ],
+        "final": " हाँ",
+        "partial": "",
+        "final_audio_ms": 400,
+        "total_audio_ms": 1200
+      },
+      {
+        "type": "end_of_turn",
+        "transcript": " हाँ"
+      },
+      {
+        "type": "transcript",
+        "tokens": [
+          {
+            "text": " बताइए",
+            "start_ms": 900,
+            "end_ms": 1200,
+            "confidence": 0.95,
+            "is_final": false,
+            "language": "hi"
+          }
+        ],
+        "final": "",
+        "partial": " बताइए",
+        "final_audio_ms": 400,
+        "total_audio_ms": 1200
+      },
+      {
+        "type": "transcript",
+        "tokens": [],
+        "final": "",
+        "partial": "",
+        "final_audio_ms": 1000,
+        "total_audio_ms": 1200
+      },
+      {
+        "type": "finished",
+        "transcript": " हाँ"
+      }
+    ],
+    "transcript": " हाँ",
+    "connections": 1
+  }
+}
