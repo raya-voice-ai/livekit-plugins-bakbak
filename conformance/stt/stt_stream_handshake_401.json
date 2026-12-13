@@ -1,0 +1,36 @@
+{
+  "id": "stt_stream_handshake_401",
+  "kind": "stream",
+  "description": "A wrong key is refused at the upgrade: connect() raises AuthenticationError, with no retry.",
+  "params": {},
+  "connections": [
+    {
+      "reject": {
+        "status": 401,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "json": {
+          "message": "Invalid authentication credentials",
+          "request_id": "gw_1"
+        }
+      }
+    }
+  ],
+  "client": [
+    {
+      "op": "connect"
+    }
+  ],
+  "expect": {
+    "connect_error": {
+      "class": "AuthenticationError",
+      "status": 401,
+      "retryable": false,
+      "message": "Invalid authentication credentials",
+      "request_id": "gw_1"
+    },
+    "connections": 1,
+    "sleeps": []
+  }
+}

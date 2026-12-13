@@ -1,0 +1,82 @@
+{
+  "id": "stt_stream_handshake_503_retry_after",
+  "kind": "stream",
+  "description": "A refused upgrade with a retryable status is retried, waiting exactly its Retry-After.",
+  "params": {},
+  "connections": [
+    {
+      "reject": {
+        "status": 503,
+        "headers": {
+          "content-type": "application/json",
+          "retry-after": "1"
+        },
+        "json": {
+          "message": "upstream unavailable"
+        }
+      }
+    },
+    {
+      "script": [
+        {
+          "recv_start": {
+            "model": "k1",
+            "audio_format": "pcm_s16le",
+            "sample_rate": 16000,
+            "num_channels": 1
+          }
+        },
+        {
+          "recv_audio": {
+            "from": 0,
+            "bytes": 3200
+          }
+        },
+        {
+          "recv_end": true
+        },
+        {
+          "send": {
+            "tokens": [],
+            "final_audio_proc_ms": 100,
+            "total_audio_proc_ms": 100,
+            "finished": true
+          }
+        },
+        {
+          "close": {
+            "code": 1000
+          }
+        }
+      ]
+    }
+  ],
+  "client": [
+    {
+      "op": "connect"
+    },
+    {
+      "op": "send_audio",
+      "bytes": 3200
+    },
+    {
+      "op": "end"
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "type": "finished",
+        "transcript": ""
+      }
+    ],
+    "transcript": "",
+    "connections": 2,
+    "sleeps": [
+      [
+        1.0,
+        1.0
+      ]
+    ]
+  }
+}

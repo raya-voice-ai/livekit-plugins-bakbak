@@ -1,0 +1,246 @@
+{
+  "id": "stt_stream_basic",
+  "kind": "stream",
+  "description": "Start message, audio, a partial, final words, an end of turn, the end of the audio and finished. The client sends model, audio_format, sample_rate and num_channels even when the caller left them out.",
+  "params": {
+    "language_hints": [
+      "hi",
+      "en"
+    ],
+    "enable_endpoint_detection": true
+  },
+  "connections": [
+    {
+      "expect_headers": {
+        "x-api-key": "test-key"
+      },
+      "script": [
+        {
+          "recv_start": {
+            "model": "k1",
+            "audio_format": "pcm_s16le",
+            "sample_rate": 16000,
+            "num_channels": 1,
+            "language_hints": [
+              "hi",
+              "en"
+            ],
+            "enable_endpoint_detection": true
+          }
+        },
+        {
+          "recv_audio": {
+            "from": 0,
+            "bytes": 32000
+          }
+        },
+        {
+          "send": {
+            "tokens": [
+              {
+                "text": " नमस्ते",
+                "start_ms": 120,
+                "end_ms": 560,
+                "confidence": 0.95,
+                "is_final": false,
+                "language": "hi"
+              }
+            ],
+            "final_audio_proc_ms": 0,
+            "total_audio_proc_ms": 600
+          }
+        },
+        {
+          "send": {
+            "tokens": [
+              {
+                "text": " नमस्ते",
+                "start_ms": 120,
+                "end_ms": 560,
+                "confidence": 0.95,
+                "is_final": true,
+                "language": "hi"
+              },
+              {
+                "text": " जी",
+                "start_ms": 600,
+                "end_ms": 820,
+                "confidence": 0.95,
+                "is_final": true,
+                "language": "hi"
+              }
+            ],
+            "final_audio_proc_ms": 900,
+            "total_audio_proc_ms": 1000
+          }
+        },
+        {
+          "send": {
+            "tokens": [
+              {
+                "text": "<end>",
+                "is_final": true
+              }
+            ],
+            "final_audio_proc_ms": 900,
+            "total_audio_proc_ms": 1000
+          }
+        },
+        {
+          "recv_audio": {
+            "from": 32000,
+            "bytes": 32000
+          }
+        },
+        {
+          "send": {
+            "tokens": [
+              {
+                "text": " plot",
+                "start_ms": 1400,
+                "end_ms": 1700,
+                "confidence": 0.95,
+                "is_final": true,
+                "language": "en"
+              },
+              {
+                "text": " का",
+                "start_ms": 1700,
+                "end_ms": 1820,
+                "confidence": 0.95,
+                "is_final": true,
+                "language": "hi"
+              }
+            ],
+            "final_audio_proc_ms": 1900,
+            "total_audio_proc_ms": 2000
+          }
+        },
+        {
+          "recv_end": true
+        },
+        {
+          "send": {
+            "tokens": [],
+            "final_audio_proc_ms": 2000,
+            "total_audio_proc_ms": 2000,
+            "finished": true
+          }
+        },
+        {
+          "close": {
+            "code": 1000
+          }
+        }
+      ]
+    }
+  ],
+  "client": [
+    {
+      "op": "connect"
+    },
+    {
+      "op": "send_audio",
+      "bytes": 32000,
+      "chunk": 640
+    },
+    {
+      "op": "wait_event",
+      "type": "end_of_turn"
+    },
+    {
+      "op": "send_audio",
+      "bytes": 32000,
+      "chunk": 640
+    },
+    {
+      "op": "wait_event",
+      "type": "transcript"
+    },
+    {
+      "op": "end"
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "type": "transcript",
+        "tokens": [
+          {
+            "text": " नमस्ते",
+            "start_ms": 120,
+            "end_ms": 560,
+            "confidence": 0.95,
+            "is_final": false,
+            "language": "hi"
+          }
+        ],
+        "final": "",
+        "partial": " नमस्ते",
+        "final_audio_ms": 0,
+        "total_audio_ms": 600
+      },
+      {
+        "type": "transcript",
+        "tokens": [
+          {
+            "text": " नमस्ते",
+            "start_ms": 120,
+            "end_ms": 560,
+            "confidence": 0.95,
+            "is_final": true,
+            "language": "hi"
+          },
+          {
+            "text": " जी",
+            "start_ms": 600,
+            "end_ms": 820,
+            "confidence": 0.95,
+            "is_final": true,
+            "language": "hi"
+          }
+        ],
+        "final": " नमस्ते जी",
+        "partial": "",
+        "final_audio_ms": 900,
+        "total_audio_ms": 1000
+      },
+      {
+        "type": "end_of_turn",
+        "transcript": " नमस्ते जी"
+      },
+      {
+        "type": "transcript",
+        "tokens": [
+          {
+            "text": " plot",
+            "start_ms": 1400,
+            "end_ms": 1700,
+            "confidence": 0.95,
+            "is_final": true,
+            "language": "en"
+          },
+          {
+            "text": " का",
+            "start_ms": 1700,
+            "end_ms": 1820,
+            "confidence": 0.95,
+            "is_final": true,
+            "language": "hi"
+          }
+        ],
+        "final": " plot का",
+        "partial": "",
+        "final_audio_ms": 1900,
+        "total_audio_ms": 2000
+      },
+      {
+        "type": "finished",
+        "transcript": " नमस्ते जी plot का"
+      }
+    ],
+    "transcript": " नमस्ते जी plot का",
+    "connections": 1,
+    "sleeps": []
+  }
+}

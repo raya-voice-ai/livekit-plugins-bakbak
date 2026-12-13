@@ -1,0 +1,47 @@
+{
+  "id": "stt_stream_close_1008",
+  "kind": "stream",
+  "description": "A close with 1008 means the client broke a rule: the stream fails for good with WebSocketClosedError.",
+  "params": {},
+  "connections": [
+    {
+      "script": [
+        {
+          "recv_start": {
+            "model": "k1",
+            "audio_format": "pcm_s16le",
+            "sample_rate": 16000,
+            "num_channels": 1
+          }
+        },
+        {
+          "recv_audio": {
+            "from": 0,
+            "bytes": 3200
+          }
+        },
+        {
+          "close": {
+            "code": 1008,
+            "reason": "policy violation"
+          }
+        }
+      ]
+    }
+  ],
+  "client": [
+    {
+      "op": "send_audio",
+      "bytes": 3200
+    }
+  ],
+  "expect": {
+    "events": [],
+    "error": {
+      "class": "WebSocketClosedError",
+      "retryable": false
+    },
+    "connections": 1,
+    "sleeps": []
+  }
+}

@@ -1,0 +1,145 @@
+{
+  "id": "stt_stream_model_events",
+  "kind": "stream",
+  "description": "With k1.events on, speech_start/utterance/turn messages are model_event events with their times offset; pong messages are the client's own and are not events.",
+  "params": {
+    "k1": {
+      "events": true
+    }
+  },
+  "connections": [
+    {
+      "script": [
+        {
+          "recv_start": {
+            "model": "k1",
+            "audio_format": "pcm_s16le",
+            "sample_rate": 16000,
+            "num_channels": 1,
+            "k1": {
+              "events": true
+            }
+          }
+        },
+        {
+          "recv_audio": {
+            "from": 0,
+            "bytes": 16000
+          }
+        },
+        {
+          "send": {
+            "type": "pong",
+            "id": 99
+          }
+        },
+        {
+          "send": {
+            "type": "speech_start",
+            "audio_ms": 120
+          }
+        },
+        {
+          "send": {
+            "tokens": [
+              {
+                "text": " हाँ",
+                "start_ms": 120,
+                "end_ms": 400,
+                "confidence": 0.95,
+                "is_final": true,
+                "language": "hi"
+              }
+            ],
+            "final_audio_proc_ms": 450,
+            "total_audio_proc_ms": 500
+          }
+        },
+        {
+          "send": {
+            "type": "utterance",
+            "words": 1,
+            "start_ms": 120,
+            "end_ms": 400,
+            "dropped": false
+          }
+        },
+        {
+          "recv_end": true
+        },
+        {
+          "send": {
+            "tokens": [],
+            "final_audio_proc_ms": 500,
+            "total_audio_proc_ms": 500,
+            "finished": true
+          }
+        },
+        {
+          "close": {
+            "code": 1000
+          }
+        }
+      ]
+    }
+  ],
+  "client": [
+    {
+      "op": "send_audio",
+      "bytes": 16000
+    },
+    {
+      "op": "wait_event",
+      "type": "model_event",
+      "count": 2
+    },
+    {
+      "op": "end"
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "type": "model_event",
+        "kind": "speech_start",
+        "data": {
+          "type": "speech_start",
+          "audio_ms": 120
+        }
+      },
+      {
+        "type": "transcript",
+        "tokens": [
+          {
+            "text": " हाँ",
+            "start_ms": 120,
+            "end_ms": 400,
+            "confidence": 0.95,
+            "is_final": true,
+            "language": "hi"
+          }
+        ],
+        "final": " हाँ",
+        "partial": "",
+        "final_audio_ms": 450,
+        "total_audio_ms": 500
+      },
+      {
+        "type": "model_event",
+        "kind": "utterance",
+        "data": {
+          "type": "utterance",
+          "words": 1,
+          "start_ms": 120,
+          "end_ms": 400,
+          "dropped": false
+        }
+      },
+      {
+        "type": "finished",
+        "transcript": " हाँ"
+      }
+    ],
+    "connections": 1
+  }
+}

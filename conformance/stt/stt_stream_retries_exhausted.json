@@ -1,0 +1,112 @@
+{
+  "id": "stt_stream_retries_exhausted",
+  "kind": "stream",
+  "description": "Every connection is refused with a 503: after max_retries (2) waits the stream fails for good with the last error.",
+  "params": {},
+  "connections": [
+    {
+      "script": [
+        {
+          "recv_start": {
+            "model": "k1",
+            "audio_format": "pcm_s16le",
+            "sample_rate": 16000,
+            "num_channels": 1
+          }
+        },
+        {
+          "send": {
+            "tokens": [],
+            "error_code": 503,
+            "error_type": "service_unavailable",
+            "error_message": "Real-time transcription is not available, retry shortly."
+          }
+        },
+        {
+          "close": {
+            "code": 1000
+          }
+        }
+      ]
+    },
+    {
+      "script": [
+        {
+          "recv_start": {
+            "model": "k1",
+            "audio_format": "pcm_s16le",
+            "sample_rate": 16000,
+            "num_channels": 1
+          }
+        },
+        {
+          "send": {
+            "tokens": [],
+            "error_code": 503,
+            "error_type": "service_unavailable",
+            "error_message": "Real-time transcription is not available, retry shortly."
+          }
+        },
+        {
+          "close": {
+            "code": 1000
+          }
+        }
+      ]
+    },
+    {
+      "script": [
+        {
+          "recv_start": {
+            "model": "k1",
+            "audio_format": "pcm_s16le",
+            "sample_rate": 16000,
+            "num_channels": 1
+          }
+        },
+        {
+          "send": {
+            "tokens": [],
+            "error_code": 503,
+            "error_type": "service_unavailable",
+            "error_message": "Real-time transcription is not available, retry shortly."
+          }
+        },
+        {
+          "close": {
+            "code": 1000
+          }
+        }
+      ]
+    }
+  ],
+  "client": [
+    {
+      "op": "connect"
+    },
+    {
+      "op": "send_audio",
+      "bytes": 3200
+    }
+  ],
+  "expect": {
+    "events": [],
+    "error": {
+      "class": "InternalServerError",
+      "status": 503,
+      "error_code": "service_unavailable",
+      "retryable": true
+    },
+    "connections": 3,
+    "sleeps": [
+      [
+        0.375,
+        0.5
+      ],
+      [
+        0.75,
+        1.0
+      ]
+    ]
+  }
+}

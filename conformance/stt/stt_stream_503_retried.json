@@ -1,0 +1,144 @@
+{
+  "id": "stt_stream_503_retried",
+  "kind": "stream",
+  "description": "No k1 capacity: the 503 error message comes before the connection was healthy, so the client waits the backoff, reconnects, sends the start message again and all the audio from the beginning.",
+  "params": {},
+  "connections": [
+    {
+      "script": [
+        {
+          "recv_start": {
+            "model": "k1",
+            "audio_format": "pcm_s16le",
+            "sample_rate": 16000,
+            "num_channels": 1
+          }
+        },
+        {
+          "send": {
+            "tokens": [],
+            "error_code": 503,
+            "error_type": "service_unavailable",
+            "error_message": "Real-time transcription is at capacity, retry shortly."
+          }
+        },
+        {
+          "close": {
+            "code": 1000
+          }
+        }
+      ]
+    },
+    {
+      "script": [
+        {
+          "recv_start": {
+            "model": "k1",
+            "audio_format": "pcm_s16le",
+            "sample_rate": 16000,
+            "num_channels": 1
+          }
+        },
+        {
+          "recv_audio": {
+            "from": 0,
+            "bytes": 16000
+          }
+        },
+        {
+          "send": {
+            "tokens": [
+              {
+                "text": " नमस्ते",
+                "start_ms": 120,
+                "end_ms": 560,
+                "confidence": 0.95,
+                "is_final": true,
+                "language": "hi"
+              },
+              {
+                "text": " जी",
+                "start_ms": 600,
+                "end_ms": 820,
+                "confidence": 0.95,
+                "is_final": true,
+                "language": "hi"
+              }
+            ],
+            "final_audio_proc_ms": 900,
+            "total_audio_proc_ms": 1000
+          }
+        },
+        {
+          "recv_end": true
+        },
+        {
+          "send": {
+            "tokens": [],
+            "final_audio_proc_ms": 1000,
+            "total_audio_proc_ms": 1000,
+            "finished": true
+          }
+        },
+        {
+          "close": {
+            "code": 1000
+          }
+        }
+      ]
+    }
+  ],
+  "client": [
+    {
+      "op": "connect"
+    },
+    {
+      "op": "send_audio",
+      "bytes": 16000
+    },
+    {
+      "op": "end"
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "type": "transcript",
+        "tokens": [
+          {
+            "text": " नमस्ते",
+            "start_ms": 120,
+            "end_ms": 560,
+            "confidence": 0.95,
+            "is_final": true,
+            "language": "hi"
+          },
+          {
+            "text": " जी",
+            "start_ms": 600,
+            "end_ms": 820,
+            "confidence": 0.95,
+            "is_final": true,
+            "language": "hi"
+          }
+        ],
+        "final": " नमस्ते जी",
+        "partial": "",
+        "final_audio_ms": 900,
+        "total_audio_ms": 1000
+      },
+      {
+        "type": "finished",
+        "transcript": " नमस्ते जी"
+      }
+    ],
+    "transcript": " नमस्ते जी",
+    "connections": 2,
+    "sleeps": [
+      [
+        0.375,
+        0.5
+      ]
+    ]
+  }
+}

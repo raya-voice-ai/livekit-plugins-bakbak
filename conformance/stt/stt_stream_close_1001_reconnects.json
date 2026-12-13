@@ -1,0 +1,185 @@
+{
+  "id": "stt_stream_close_1001_reconnects",
+  "kind": "stream",
+  "description": "The server closes with 1001 (restarting) mid-stream: a retryable close; the client reconnects at once and resends from the final point, which here is the start.",
+  "params": {},
+  "connections": [
+    {
+      "script": [
+        {
+          "recv_start": {
+            "model": "k1",
+            "audio_format": "pcm_s16le",
+            "sample_rate": 16000,
+            "num_channels": 1
+          }
+        },
+        {
+          "recv_audio": {
+            "from": 0,
+            "bytes": 9600
+          }
+        },
+        {
+          "send": {
+            "tokens": [
+              {
+                "text": " नमस्ते",
+                "start_ms": 120,
+                "end_ms": 560,
+                "confidence": 0.95,
+                "is_final": false,
+                "language": "hi"
+              }
+            ],
+            "final_audio_proc_ms": 0,
+            "total_audio_proc_ms": 300
+          }
+        },
+        {
+          "recv_audio": {
+            "from": 9600,
+            "bytes": 3200
+          }
+        },
+        {
+          "close": {
+            "code": 1001,
+            "reason": "server shutting down"
+          }
+        }
+      ]
+    },
+    {
+      "script": [
+        {
+          "recv_start": {
+            "model": "k1",
+            "audio_format": "pcm_s16le",
+            "sample_rate": 16000,
+            "num_channels": 1
+          }
+        },
+        {
+          "recv_audio": {
+            "from": 0,
+            "bytes": 12800
+          }
+        },
+        {
+          "send": {
+            "tokens": [
+              {
+                "text": " नमस्ते",
+                "start_ms": 120,
+                "end_ms": 560,
+                "confidence": 0.95,
+                "is_final": true,
+                "language": "hi"
+              },
+              {
+                "text": " जी",
+                "start_ms": 600,
+                "end_ms": 820,
+                "confidence": 0.95,
+                "is_final": true,
+                "language": "hi"
+              }
+            ],
+            "final_audio_proc_ms": 900,
+            "total_audio_proc_ms": 1000
+          }
+        },
+        {
+          "recv_end": true
+        },
+        {
+          "send": {
+            "tokens": [],
+            "final_audio_proc_ms": 400,
+            "total_audio_proc_ms": 400,
+            "finished": true
+          }
+        },
+        {
+          "close": {
+            "code": 1000
+          }
+        }
+      ]
+    }
+  ],
+  "client": [
+    {
+      "op": "send_audio",
+      "bytes": 9600
+    },
+    {
+      "op": "wait_event",
+      "type": "transcript"
+    },
+    {
+      "op": "send_audio",
+      "bytes": 3200
+    },
+    {
+      "op": "wait_event",
+      "type": "transcript"
+    },
+    {
+      "op": "end"
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "type": "transcript",
+        "tokens": [
+          {
+            "text": " नमस्ते",
+            "start_ms": 120,
+            "end_ms": 560,
+            "confidence": 0.95,
+            "is_final": false,
+            "language": "hi"
+          }
+        ],
+        "final": "",
+        "partial": " नमस्ते",
+        "final_audio_ms": 0,
+        "total_audio_ms": 300
+      },
+      {
+        "type": "transcript",
+        "tokens": [
+          {
+            "text": " नमस्ते",
+            "start_ms": 120,
+            "end_ms": 560,
+            "confidence": 0.95,
+            "is_final": true,
+            "language": "hi"
+          },
+          {
+            "text": " जी",
+            "start_ms": 600,
+            "end_ms": 820,
+            "confidence": 0.95,
+            "is_final": true,
+            "language": "hi"
+          }
+        ],
+        "final": " नमस्ते जी",
+        "partial": "",
+        "final_audio_ms": 900,
+        "total_audio_ms": 1000
+      },
+      {
+        "type": "finished",
+        "transcript": " नमस्ते जी"
+      }
+    ],
+    "connections": 2,
+    "sleeps": []
+  }
+}
