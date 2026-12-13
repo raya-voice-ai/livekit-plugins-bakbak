@@ -20,8 +20,10 @@ from collections.abc import AsyncIterator
 import aiohttp
 import pytest
 from livekit.agents import APIConnectOptions
+from livekit.agents import stt as agents_stt
 from livekit.agents import tts as agents_tts
 
+from livekit import rtc
 from livekit.plugins import bakbak
 from livekit.plugins.bakbak._segmenter import split_sentences
 
@@ -193,3 +195,68 @@ async def test_time_to_first_audio(session: aiohttp.ClientSession, transport: st
         f"max {samples[-1]:.1f} (n={len(samples)})"
     )
     assert p50 < 2000
+
+
+# Speech-to-text
+
+
+async def spoken(session: aiohttp.ClientSession, rate: int) -> rtc.AudioFrame:
+    """REPLY, spoken by Bakbak: speech to transcribe without a recording."""
+    tts = bakbak.TTS(http_session=session, sample_rate=rate)
+    async with tts.synthesize(REPLY, conn_options=CONN) as stream:
+        frames = [ev.frame async for ev in stream]
+    await tts.aclose()
+    return rtc.combine_audio_frames(frames)
+
+
+def room_frames(audio: rtc.AudioFrame, ms: int = 20) -> list[rtc.AudioFrame]:
+    step = audio.sample_rate * ms // 1000
+    data = bytes(audio.data.cast("B"))
+    chunks = [data[2 * i : 2 * (i + step)] for i in range(0, audio.samples_per_channel, step)]
+    return [rtc.AudioFrame(c, audio.sample_rate, 1, len(c) // 2) for c in chunks]
+
+
+async def test_stt_recognize(session: aiohttp.ClientSession) -> None:
+    audio = await spoken(session, 16000)
+    stt = bakbak.STT(http_session=session, language="hi")
+    event = await stt.recognize([audio], conn_options=CONN)
+    await stt.aclose()
+    assert event.type == agents_stt.SpeechEventType.FINAL_TRANSCRIPT
+    assert event.alternatives[0].text.strip()
+    assert event.request_id
+
+
+async def test_stt_stream_in_real_time(session: aiohttp.ClientSession) -> None:
+    """Room audio at 24 kHz, sent at the pace it was spoken, then a second of silence."""
+    audio = await spoken(session, 24000)
+    silence = rtc.AudioFrame(bytes(2 * 24000), 24000, 1, 24000)
+    stt = bakbak.STT(http_session=session, language_hints=["hi", "en"])
+    stream = stt.stream(conn_options=CONN)
+    started = time.perf_counter()
+
+    async def microphone() -> None:
+        for frame in room_frames(audio) + room_frames(silence):
+            stream.push_frame(frame)
+            await asyncio.sleep(0.02)
+        stream.end_input()
+
+    feeder = asyncio.create_task(microphone())
+    events: list[agents_stt.SpeechEvent] = []
+    first_interim: float | None = None
+    async for ev in stream:
+        events.append(ev)
+        if ev.type == agents_stt.SpeechEventType.INTERIM_TRANSCRIPT and first_interim is None:
+            first_interim = time.perf_counter() - started
+    await feeder
+    await stt.aclose()
+    kinds = [ev.type for ev in events]
+    finals = [
+        ev.alternatives[0].text
+        for ev in events
+        if ev.type == agents_stt.SpeechEventType.FINAL_TRANSCRIPT
+    ]
+    print(f"\nSTT: first interim after {first_interim} s; finals {finals!r}")
+    assert kinds[0] == agents_stt.SpeechEventType.START_OF_SPEECH
+    assert "".join(finals).strip()
+    usage = [ev.recognition_usage for ev in events if ev.recognition_usage is not None]
+    assert sum(u.audio_duration for u in usage) == pytest.approx(audio.duration + 1.0, abs=0.1)

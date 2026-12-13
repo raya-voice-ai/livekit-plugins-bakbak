@@ -102,3 +102,48 @@ def normalize_language(language: str) -> str:
         regional = f"en-{(code.region or '').lower()}"
         return regional if regional in _KNOWN_LANGUAGES else "en"
     return base
+
+
+# Speech to text (BEHAVIOR.md §12)
+
+STTModels = Literal["k1"]
+"""Known speech-to-text models."""
+
+STTLanguages = Literal[
+    "as",  # Assamese
+    "bn",  # Bengali
+    "en",  # English
+    "gu",  # Gujarati
+    "hi",  # Hindi
+    "kn",  # Kannada
+    "ml",  # Malayalam
+    "mr",  # Marathi
+    "or",  # Odia
+    "pa",  # Punjabi
+    "ta",  # Tamil
+    "te",  # Telugu
+]
+"""Languages k1 transcribes. It detects the language by itself; a language or hints help."""
+
+STTStyles = Literal["formatted", "mixed", "native", "auto"]
+"""How k1 writes the transcript: ``formatted`` (the default), ``mixed``, ``native`` or ``auto``."""
+
+DEFAULT_STT_MODEL: STTModels = "k1"
+DEFAULT_STT_SAMPLE_RATE = 16000
+STT_SAMPLE_RATES = range(8000, 48001)
+
+_STT_LANGUAGES: frozenset[str] = frozenset(STTLanguages.__args__)
+_STT_LANGUAGE_NAMES = {**_LANGUAGE_NAMES, "odia": "or", "oriya": "or"}
+
+
+def normalize_stt_language(language: str) -> str:
+    """Map a language code, BCP-47 tag or name to k1's code: ``hi-IN`` and ``"hindi"``
+    become ``hi``, every English tag ``en``, ``"odia"`` ``or``. Unknown codes are passed
+    on for the server to judge."""
+    lowered = language.strip().lower().replace("_", "-")
+    if lowered in _STT_LANGUAGES:
+        return lowered
+    if lowered in _STT_LANGUAGE_NAMES:
+        return _STT_LANGUAGE_NAMES[lowered]
+    base = LanguageCode(language).language
+    return base or lowered
